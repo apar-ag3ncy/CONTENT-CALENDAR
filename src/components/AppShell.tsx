@@ -80,6 +80,16 @@ function IconInstagram({ className = 'h-5 w-5' }: { className?: string }) {
 }
 
 /** Sidebar entry point to the Instagram-style Grid Review page. */
+function FestivalsLink({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
+  const { pathname } = useLocation()
+  return (
+    <Link to="/festive" onClick={onNavigate} className="media-tracker-nav" aria-label="Festivals" title="Festivals"
+      aria-current={pathname.startsWith('/festive') ? 'page' : undefined}>
+      <UiIcon name="calendar"/>{!collapsed && <span>Festivals</span>}
+    </Link>
+  )
+}
+
 function GridReviewLink({
   collapsed = false,
   onNavigate,
@@ -271,20 +281,6 @@ function CalendarNav({
           </div>
         ) : null}
       </div>
-
-      {/* ── Festive content for this month ── */}
-      <Link
-        to={`/festive/${mk}`}
-        onClick={onNavigate}
-        className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-sm font-semibold transition ${
-          pathname.startsWith('/festive/')
-            ? 'border-flame-300 bg-flame-50 text-flame-700 dark:border-flame-500/30 dark:bg-flame-500/10 dark:text-flame-300'
-            : 'border-slate-200 text-slate-600 hover:border-flame-300 hover:bg-flame-50/60 dark:border-white/10 dark:text-slate-300'
-        }`}
-      >
-        <span aria-hidden>🎉</span>
-        Festive posts
-      </Link>
 
       {/* ── Weeks picker — active week on top; list pops only to switch ── */}
       <div>
@@ -808,6 +804,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className={`flex-1 overflow-y-auto py-5 ${collapsed ? 'px-2' : 'px-4'}`}>
           <div className={collapsed ? 'mb-4' : 'mb-5'}>
             <GridReviewLink collapsed={collapsed} />
+            <FestivalsLink collapsed={collapsed} />
             {isTeam && <Link to="/media-tracker" title="Media Tracker" className="media-tracker-nav" aria-label="Media Tracker"><UiIcon name="layers"/>{!collapsed && <span>Media Tracker</span>}</Link>}
           </div>
           <CalendarNav collapsed={collapsed} />
@@ -840,6 +837,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="flex-1 overflow-y-auto px-4 py-5">
               <div className="mb-5">
                 <GridReviewLink onNavigate={() => setDrawerOpen(false)} />
+                <FestivalsLink onNavigate={() => setDrawerOpen(false)} />
                 {isTeam && <Link to="/media-tracker" onClick={() => setDrawerOpen(false)} className="media-tracker-nav"><UiIcon name="layers"/><span>Media Tracker</span></Link>}
               </div>
               <CalendarNav onNavigate={() => setDrawerOpen(false)} />

@@ -1,0 +1,88 @@
+.festive-library {
+  display: grid;
+  gap: 16px;
+  color: var(--lg-ink, #242127);
+}
+.festive-header, .festive-occasion-head, .festive-year, .festive-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.festive-header h1 { font-size: clamp(28px, 4vw, 40px); font-weight: 650; letter-spacing: -.04em; }
+.festive-muted { color: var(--lg-muted, #625e67); font-size: 14px; line-height: 1.5; }
+.dark .festive-library, .dark .festive-details, .dark .festive-add-form { color: var(--lg-ink, #f4f0ee); }
+.dark :is(.festive-library, .festive-details) .festive-muted { color: var(--lg-muted, #c2bdc2); }
+.festive-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, .65fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.festive-year { flex-wrap: nowrap; justify-content: flex-start; width: fit-content; }
+.festive-control, .festive-month, .festive-occasion { min-width: 0; }
+:is(.festive-control, .festive-add-form) :is(input, select) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 11px;
+  border: 1px solid var(--lg-control-line, #99939b);
+  border-radius: 12px;
+  background: var(--lg-field, #fffc);
+  color: inherit;
+  font-size: 16px;
+}
+.dark :is(.festive-control, .festive-add-form) :is(input, select) { color-scheme: dark; background: var(--lg-field, #28262a); }
+.festive-action {
+  display: inline-flex;
+  min-height: 44px;
+  min-width: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border: 1px solid var(--lg-control-line, #aba6ad);
+  border-radius: 999px;
+  background: var(--lg-inner, #ffffff70);
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+.dark .festive-action { background: var(--lg-inner, #28262a); }
+.festive-action:hover { border-color: currentColor; }
+.festive-month { display: grid; gap: 16px; }
+.festive-month h2 { font-size: 21px; font-weight: 650; letter-spacing: -.02em; }
+.festive-occasion { border-top: 1px solid var(--lg-hairline, #8884); padding-top: 14px; }
+.festive-occasion-head h3 { font-size: 16px; font-weight: 650; overflow-wrap: anywhere; }
+.festive-occasion-head time { color: var(--lg-muted, #6d6169); font-size: 12px; }
+.dark .festive-occasion-head time { color: var(--lg-muted, #ccc4cc); }
+.festive-occasion > .festive-muted { margin-top: 4px; }
+.festive-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(148px, 100%), 1fr)); gap: 12px; margin-top: 10px; }
+.festive-creative { min-width: 0; text-align: left; border: 1px solid var(--lg-rim, #a39da655); border-radius: 16px; padding: 7px; background: var(--lg-inner, #fff7); }
+.dark .festive-creative { background: var(--lg-inner, #28262a); }
+.festive-creative:hover { border-color: var(--lg-control-line, #8b788d); }
+.festive-cover { display: grid; place-items: center; position: relative; aspect-ratio: 4/3; overflow: hidden; border-radius: 11px; background: linear-gradient(135deg, #ecc9ac40, #9a739737); }
+.festive-cover img { width: 100%; height: 100%; object-fit: cover; }
+.festive-kind { position: absolute; inset: auto 6px 6px auto; border-radius: 999px; padding: 3px 7px; background: #25212a; color: #fff; font-size: 11px; }
+.festive-title, .festive-meta { display: block; padding: 0 3px; overflow-wrap: anywhere; }
+.festive-title { margin-top: 6px; font-size: 14px; font-weight: 650; }
+.festive-meta { font-size: 12px; opacity: .78; }
+.festive-details, .festive-add-form { display: grid; justify-items: start; gap: 12px; }
+.festive-full-preview { width: 100%; background: #18171a; border-radius: 14px; overflow: hidden; }
+.festive-full-preview :is(img, video) { display: block; width: 100%; max-height: min(45dvh, 420px); object-fit: contain; }
+.festive-caption { white-space: pre-wrap; overflow-wrap: anywhere; }
+.festive-files, .festive-add-form label { width: 100%; }
+.festive-files li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block: 6px; border-bottom: 1px solid #8884; }
+.festive-files li > :first-child { min-width: 0; overflow-wrap: anywhere; text-align: left; font-size: 13px; }
+.festive-files li button { min-height: 44px; }
+.festive-files li button[aria-pressed=true] { font-weight: 650; text-decoration: underline; }
+.festive-add-form input { margin-top: 4px; }
+@media (max-width: 600px) {
+  .festive-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .festive-control:last-child { grid-column: 1 / -1; }
+  .festive-library .card { padding: 14px; }
+  .festive-year { gap: 4px; }
+  .festive-year .festive-action { padding-inline: 7px; }
+}

@@ -38,7 +38,11 @@ export default function ComposeView() {
 
   const d = parseISODate(dateISO)
   const dayOfWeek = WEEKDAY_LONG[weekdayMonFirst(d)]
-  const backTo = `/month/${monthKey(d)}?d=${dateISO}`
+  const festivePeriod = params.get('festivePeriod')
+  const backTo = festivePeriod && /^\d{4}(?:-(?:0[1-9]|1[0-2]))?$/.test(festivePeriod)
+    ? '/festive/' + festivePeriod
+    : `/month/${monthKey(d)}?d=${dateISO}`
+  const presetFestival = params.get('festival')?.trim().slice(0, 100)
 
   const dayItemsQ = useDayItems(dateISO)
   const categoriesQ = useCategories()
@@ -99,7 +103,7 @@ export default function ComposeView() {
           to={backTo}
           className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-sm font-semibold text-white ring-1 ring-white/15 backdrop-blur transition hover:bg-white/25"
         >
-          <span aria-hidden>←</span> Back to the day
+          <span aria-hidden>←</span> {backTo.startsWith('/festive/') ? 'Back to Festivals' : 'Back to the day'}
         </Link>
         <span className="rounded-full bg-white/12 px-3.5 py-1.5 text-xs font-semibold text-white/90 ring-1 ring-white/20 backdrop-blur">
           {formatLongDate(d)}
@@ -139,6 +143,7 @@ export default function ComposeView() {
               dayOfWeek={dayOfWeek}
               existing={editing}
               presetType={isEdit ? undefined : presetType}
+              presetFestival={isEdit ? undefined : presetFestival}
               categories={categoriesQ.data ?? []}
               teamMembers={teamQ.data ?? []}
               saving={saving}

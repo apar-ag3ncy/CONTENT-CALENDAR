@@ -17,6 +17,7 @@ import {
   STATUS_ORDER,
 } from '../lib/contentMeta'
 import { DropZone } from './DropZone'
+import { storageLink } from '../lib/festivals'
 
 export interface ContentFormValues {
   date: string
@@ -229,6 +230,7 @@ export function ContentForm({
   dayOfWeek,
   existing,
   presetType,
+  presetFestival,
   categories,
   teamMembers,
   saving,
@@ -240,6 +242,7 @@ export function ContentForm({
   dayOfWeek: string
   existing: ContentItem | null
   presetType?: ContentType
+  presetFestival?: string
   categories: Category[]
   teamMembers: TeamMember[]
   saving: boolean
@@ -269,14 +272,17 @@ export function ContentForm({
   const [caption, setCaption] = useState(existing?.caption ?? '')
   const [status, setStatus] = useState<ContentStatus>(existing?.status ?? 'scheduled')
   const [notes, setNotes] = useState(existing?.notes ?? '')
-  const [isFestive, setIsFestive] = useState(existing?.is_festive ?? false)
-  const [festivalName, setFestivalName] = useState(existing?.festival_name ?? '')
+  const [isFestive, setIsFestive] = useState(existing?.is_festive ?? Boolean(presetFestival))
+  const [festivalName, setFestivalName] = useState(existing?.festival_name ?? presetFestival ?? '')
+  const [shareLink, setShareLink] = useState(existing?.drive_link ?? '')
   const [touched, setTouched] = useState(false)
   const titleRef = useRef<HTMLInputElement>(null)
 
   const isCaption = type === 'caption'
   const isCarousel = type === 'post' && format === 'carousel'
   const titleError = title.trim() === '' ? 'Please add a short title.' : ''
+  const shareError = isFestive && shareLink.trim() && shareLink !== (existing?.drive_link ?? '') && !storageLink(shareLink)
+    ? 'Use a full HTTPS share link.' : ''
 
   function handleType(next: ContentType) {
     setType(next)
@@ -295,6 +301,7 @@ export function ContentForm({
       titleRef.current?.scrollIntoView({ block: 'center' })
       return
     }
+    if (shareError) return
     onSubmit({
       date: dateISO,
       day_of_week: dayOfWeek,
@@ -304,7 +311,7 @@ export function ContentForm({
       media: isCaption ? [] : media,
       title: title.trim() || null,
       caption: caption.trim() || null,
-      drive_link: null, // Drive links now live per-day, not per-item
+      drive_link: isFestive ? shareLink.trim() || null : existing?.drive_link ?? null,
       category_id: null,
       assigned_to: null,
       status,
@@ -442,13 +449,24 @@ export function ContentForm({
               </span>
             </label>
             {isFestive ? (
-              <input
+              <div className="mt-3 space-y-3">
+                <input
                 className={`${inputCls} mt-3`}
                 value={festivalName}
                 onChange={(e) => setFestivalName(e.target.value)}
                 placeholder="Festival name — e.g. Diwali, Navratri, Eid, Christmas"
                 aria-label="Festival name"
-              />
+                maxLength={100}
+                />
+                <Field label="Creative share link (optional)" error={touched ? shareError : ''}
+                  hint="Paste a Google Drive, Dropbox, or other HTTPS share link. Clients need access on that service."
+                  errorId="creative-link-error">
+                  <input className={inputCls} inputMode="url" value={shareLink} maxLength={2048}
+                    onChange={e => setShareLink(e.target.value)} placeholder="https://…"
+                    aria-invalid={touched && Boolean(shareError) || undefined}
+                    aria-describedby={touched && shareError ? 'creative-link-error' : undefined} />
+                </Field>
+              </div>
             ) : null}
           </div>
         </div>

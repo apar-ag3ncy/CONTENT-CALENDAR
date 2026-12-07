@@ -64,6 +64,7 @@ export default function App() {
         <Route path="/week/:weekStart" element={<WeekView />} />
         <Route path="/day/:date" element={<DayView />} />
         <Route path="/grid" element={<GridView />} />
+        <Route path="/festive" element={<FestiveView />} />
         <Route path="/festive/:month" element={<FestiveView />} />
 
         {/* Team-only: authoring + workspace administration. */}
