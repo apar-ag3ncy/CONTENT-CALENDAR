@@ -6,6 +6,7 @@ import {
   weekdayMonFirst,
 } from '../lib/dates'
 import { CONTENT_TYPE_META } from '../lib/contentMeta'
+import { festivalNamesForDates } from '../lib/festivals'
 import { ConfirmDialog } from './ConfirmDialog'
 import { Reveal } from './Reveal'
 import { CopyButton, DayFeed } from './FeedPost'
@@ -122,7 +123,7 @@ export function DayContent({ dateISO }: { dateISO: string }) {
 
   const items = dayItemsQ.items
   const festiveItems = items.filter((i) => i.is_festive)
-  const special = specialDays[0]
+  const festivalNames = festivalNamesForDates([dateISO], specialDays).get(dateISO)
   const dayNote = dayNoteQ.data ?? null
 
   // Keep the day editor in sync with what's loaded / the active day.
@@ -191,12 +192,11 @@ export function DayContent({ dateISO }: { dateISO: string }) {
             <div className="text-slate-500">
               {formatLongDate(d).replace(`${dayOfWeek}, `, '')}
             </div>
-            {special ? (
-              <div className="mt-2 inline-flex items-center gap-2 rounded-lg bg-brand-100 px-3 py-1.5 text-sm font-semibold text-brand-900">
-                <span aria-hidden>🎉</span>
-                {special.label}
+            {festivalNames && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {festivalNames.map(name => <span key={name} className="max-w-full break-words rounded-lg bg-brand-100 px-3 py-1.5 text-sm font-semibold text-brand-900 dark:bg-brand-500/20 dark:text-brand-200">{name}</span>)}
               </div>
-            ) : null}
+            )}
           </div>
         </div>
       </div>

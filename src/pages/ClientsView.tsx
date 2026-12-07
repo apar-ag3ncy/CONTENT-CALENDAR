@@ -70,6 +70,7 @@ function ClientRow({
       brand_color: string | null
       text_color: string | null
       bg_color: string | null
+      calendar_sectioning?: boolean
     },
   ) => void
   onToggleStatus: (client: Client) => void
@@ -84,6 +85,7 @@ function ClientRow({
   const [brand, setBrand] = useState(client.brand_color)
   const [text, setText] = useState(client.text_color)
   const [bg, setBg] = useState(client.bg_color)
+  const [sectioned, setSectioned] = useState(client.calendar_sectioning ?? false)
   const undecryptable = client.password === null
 
   useEffect(() => {
@@ -93,7 +95,8 @@ function ClientRow({
     setBrand(client.brand_color)
     setText(client.text_color)
     setBg(client.bg_color)
-  }, [client.name, client.username, client.password, client.brand_color, client.text_color, client.bg_color])
+    setSectioned(client.calendar_sectioning ?? false)
+  }, [client.name, client.username, client.password, client.brand_color, client.text_color, client.bg_color, client.calendar_sectioning])
 
   const dirty =
     name !== client.name ||
@@ -101,7 +104,8 @@ function ClientRow({
     password !== (client.password ?? '') ||
     brand !== client.brand_color ||
     text !== client.text_color ||
-    bg !== client.bg_color
+    bg !== client.bg_color ||
+    sectioned !== (client.calendar_sectioning ?? false)
   const valid = name.trim() !== '' && username.trim() !== '' && password !== ''
 
   return (
@@ -165,6 +169,10 @@ function ClientRow({
         </div>
       </div>
 
+      <label className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold">
+        <input type="checkbox" className="h-4 w-4 accent-brand-600" checked={sectioned} onChange={e => setSectioned(e.currentTarget.checked)} />
+        Separate calendar sections
+      </label>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {client.status === 'disabled' ? (
           <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-white/10 dark:text-slate-300">Disabled</span>
@@ -207,6 +215,7 @@ function ClientRow({
               brand_color: brand,
               text_color: text,
               bg_color: bg,
+              calendar_sectioning: sectioned !== (client.calendar_sectioning ?? false) ? sectioned : undefined,
             })
           }
           className="btn-primary ml-auto px-4 py-1.5 text-xs disabled:opacity-40"

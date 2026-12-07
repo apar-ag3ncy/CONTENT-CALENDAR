@@ -18,6 +18,10 @@ import {
 } from '../lib/contentMeta'
 import { DropZone } from './DropZone'
 import { storageLink } from '../lib/festivals'
+import { CALENDAR_SECTIONS, CALENDAR_SECTION_LABELS, isCalendarSection, sectionsForEntry } from '../lib/calendarSections'
+import { isValidISODate } from '../lib/dates'
+import type { CalendarSection } from '../types/database'
+import { changedFields } from '../lib/changedFields'
 
 export interface ContentFormValues {
   date: string
@@ -36,6 +40,7 @@ export interface ContentFormValues {
   grid_position: number | null
   is_festive: boolean
   festival_name: string | null
+  calendar_sections?: CalendarSection[]
 }
 
 // --- Monoline icons (stroke, currentColor, sized via className) -------------
@@ -231,6 +236,8 @@ export function ContentForm({
   existing,
   presetType,
   presetFestival,
+  sectionsEnabled = false,
+  presetSection,
   categories,
   teamMembers,
   saving,
@@ -243,14 +250,19 @@ export function ContentForm({
   existing: ContentItem | null
   presetType?: ContentType
   presetFestival?: string
+  sectionsEnabled?: boolean
+  presetSection?: CalendarSection
   categories: Category[]
   teamMembers: TeamMember[]
   saving: boolean
   errorMessage?: string | null
-  onSubmit: (values: ContentFormValues) => void
+  onSubmit: (values: ContentFormValues, patch?: Partial<ContentFormValues>) => void
   onCancel: () => void
 }) {
   const initialType: ContentType = existing?.type ?? presetType ?? 'post'
+  // Freeze the original while editing; background refreshes must not change
+  // which fields this draft considers edited.
+  const original = useRef(existing).current
   const [type, setType] = useState<ContentType>(initialType)
   const [format, setFormat] = useState<PostFormat>(
     existing?.post_format ?? 'static',
@@ -272,7 +284,12 @@ export function ContentForm({
   const [caption, setCaption] = useState(existing?.caption ?? '')
   const [status, setStatus] = useState<ContentStatus>(existing?.status ?? 'scheduled')
   const [notes, setNotes] = useState(existing?.notes ?? '')
-  const [isFestive, setIsFestive] = useState(existing?.is_festive ?? Boolean(presetFestival))
+  const [categoryId, setCategoryId] = useState(existing?.category_id ?? '')
+  const [assigneeId, setAssigneeId] = useState(existing?.assigned_to ?? '')
+  const [festiveTag, setFestiveTag] = useState(existing?.is_festive ?? Boolean(presetFestival))
+  const [sections, setSections] = useState<CalendarSection[]>(() => existing
+    ? sectionsForEntry(existing)
+    : [presetSection ?? (presetFestival ? 'festive' : 'social')])
   const [festivalName, setFestivalName] = useState(existing?.festival_name ?? presetFestival ?? '')
   const [shareLink, setShareLink] = useState(existing?.drive_link ?? '')
   const [touched, setTouched] = useState(false)
@@ -281,7 +298,9 @@ export function ContentForm({
   const isCaption = type === 'caption'
   const isCarousel = type === 'post' && format === 'carousel'
   const titleError = title.trim() === '' ? 'Please add a short title.' : ''
-  const shareError = isFestive && shareLink.trim() && shareLink !== (existing?.drive_link ?? '') && !storageLink(shareLink)
+  const isFestive = sectionsEnabled ? sections.includes('festive') : festiveTag
+  const showShareLink = sectionsEnabled || isFestive
+  const shareError = showShareLink && shareLink.trim() && shareLink !== (existing?.drive_link ?? '') && !storageLink(shareLink)
     ? 'Use a full HTTPS share link.' : ''
 
   function handleType(next: ContentType) {
@@ -290,19 +309,7 @@ export function ContentForm({
     setMediaType(next === 'reel' ? 'video' : 'photo')
   }
 
-  function handleSubmit(e: FormEvent) {
-    e.preventDefault()
-    setTouched(true)
-    // Belt and braces: the Save button is disabled while uploading, but pressing
-    // Enter inside a text input still submits the form.
-    if (uploading) return
-    if (titleError) {
-      titleRef.current?.focus()
-      titleRef.current?.scrollIntoView({ block: 'center' })
-      return
-    }
-    if (shareError) return
-    onSubmit({
+  const values: ContentFormValues = {
       date: dateISO,
       day_of_week: dayOfWeek,
       type,
@@ -311,15 +318,36 @@ export function ContentForm({
       media: isCaption ? [] : media,
       title: title.trim() || null,
       caption: caption.trim() || null,
-      drive_link: isFestive ? shareLink.trim() || null : existing?.drive_link ?? null,
-      category_id: null,
-      assigned_to: null,
+      drive_link: showShareLink ? shareLink.trim() || null : original?.drive_link ?? null,
+      category_id: categoryId || null,
+      assigned_to: assigneeId || null,
       status,
       notes: notes.trim() || null,
-      grid_position: existing?.grid_position ?? null,
+      grid_position: original?.grid_position ?? null,
       is_festive: isFestive,
       festival_name: isFestive ? festivalName.trim() || null : null,
-    })
+      ...(sectionsEnabled ? { calendar_sections: sections } : {}),
+    }
+  // Compare against the initial form representation, so nullable legacy fields
+  // and whitespace are not rewritten by an unrelated edit.
+  const initialValues = useRef(values)
+
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setTouched(true)
+    // Belt and braces: the Save button is disabled while uploading, but pressing
+    // Enter inside a text input still submits the form.
+    if (uploading || saving) return
+    if (titleError) {
+      titleRef.current?.focus()
+      titleRef.current?.scrollIntoView({ block: 'center' })
+      return
+    }
+    if (shareError) return
+    const entryDate = sectionsEnabled ? new FormData(e.currentTarget).get('calendar_date') : dateISO
+    if (typeof entryDate !== 'string' || !isValidISODate(entryDate)) return
+    const submission = { ...values, date: entryDate }
+    onSubmit(submission, original ? changedFields(initialValues.current, submission) : undefined)
   }
 
   const submitLabel = existing
@@ -327,7 +355,30 @@ export function ContentForm({
     : `Add ${CONTENT_TYPE_META[type].label}`
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
+    <form onSubmit={handleSubmit} className="content-compose-form space-y-5">
+      {sectionsEnabled && <div className="pin-card grid grid-cols-1 gap-3 p-3 sm:p-4 md:grid-cols-3">
+        <Field label="Calendar date">
+          <input className={`${inputCls} min-w-0`} name="calendar_date" type="date" required defaultValue={dateISO} />
+        </Field>
+        <Field label="Primary section">
+          <select className={`${inputCls} min-w-0`} value={sections[0]} onChange={e => {
+            const next = e.currentTarget.value
+            if (isCalendarSection(next)) setSections(current => [next, ...current.slice(1).filter(section => section !== next)])
+          }}>
+            {CALENDAR_SECTIONS.map(section => <option key={section} value={section}>{CALENDAR_SECTION_LABELS[section]}</option>)}
+          </select>
+        </Field>
+        <Field label="Also show in">
+          <select className={`${inputCls} min-w-0`} value={sections[1] ?? ''} onChange={e => {
+            const next = e.currentTarget.value
+            setSections(current => isCalendarSection(next) && next !== current[0] ? [current[0], next] : [current[0]])
+          }}>
+            <option value="">No second section</option>
+            {CALENDAR_SECTIONS.filter(section => section !== sections[0]).map(section =>
+              <option key={section} value={section}>{CALENDAR_SECTION_LABELS[section]}</option>)}
+          </select>
+        </Field>
+      </div>}
       {/* ── Type selector ───────────────────────────── */}
       <div className="pin-card p-3 sm:p-4">
         <TypeTabs value={type} onChange={handleType} />
@@ -382,7 +433,7 @@ export function ContentForm({
               </span>
               <p className="mt-4 text-sm font-bold text-slate-700">Captions are text-only</p>
               <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                No media needed — just write the words on the right.
+                No media needed — just fill in the caption.
               </p>
             </div>
           </div>
@@ -432,32 +483,47 @@ export function ContentForm({
             />
           </Field>
 
+          <details className="space-y-3">
+            <summary className="cursor-pointer py-2 text-sm font-semibold text-slate-700">Category & assigned to <span className="font-normal text-slate-500">· Optional</span></summary>
+            <Field label="Category">
+              <select className={inputCls} value={categoryId} onChange={e => setCategoryId(e.target.value)}>
+                <option value="">No category</option>
+                {categoryId && !categories.some(c => c.id === categoryId) && <option value={categoryId}>Current category</option>}
+                {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </Field>
+            <Field label="Assigned to">
+              <select className={inputCls} value={assigneeId} onChange={e => setAssigneeId(e.target.value)}>
+                <option value="">Unassigned</option>
+                {assigneeId && !teamMembers.some(m => m.id === assigneeId) && <option value={assigneeId}>Current assignee</option>}
+                {teamMembers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+            </Field>
+          </details>
+
           {/* ── Festive tagging ── */}
-          <div className="rounded-xl border border-flame-200/70 bg-flame-50/50 p-3 dark:border-flame-500/20 dark:bg-flame-500/10">
-            <label className="flex cursor-pointer items-start gap-2.5">
+          {(showShareLink || !sectionsEnabled) && <div className="space-y-3 rounded-xl border border-flame-200/70 bg-flame-50/50 p-3 dark:border-flame-500/20 dark:bg-flame-500/10">
+            {!sectionsEnabled && <label className="flex cursor-pointer items-start gap-2.5">
               <input
                 type="checkbox"
-                checked={isFestive}
-                onChange={(e) => setIsFestive(e.target.checked)}
+                checked={festiveTag}
+                onChange={(e) => setFestiveTag(e.target.checked)}
                 className="mt-0.5 h-4 w-4 flex-none accent-brand-600"
               />
               <span className="leading-tight">
                 <span className="block text-[13px] font-semibold text-slate-800">🎉 Festive post</span>
                 <span className="block text-xs text-slate-500">
-                  Tag this as festival content so it shows up separately on the day and in the month&rsquo;s festive view.
+                  Includes this creative in the Festivals library.
                 </span>
               </span>
-            </label>
-            {isFestive ? (
-              <div className="mt-3 space-y-3">
-                <input
-                className={`${inputCls} mt-3`}
-                value={festivalName}
-                onChange={(e) => setFestivalName(e.target.value)}
-                placeholder="Festival name — e.g. Diwali, Navratri, Eid, Christmas"
-                aria-label="Festival name"
-                maxLength={100}
-                />
+            </label>}
+            {isFestive && (
+                <Field label="Festival name">
+                  <input className={inputCls} value={festivalName} maxLength={100}
+                    onChange={(e) => setFestivalName(e.target.value)} placeholder="e.g. Diwali" />
+                </Field>
+            )}
+            {showShareLink && (
                 <Field label="Creative share link (optional)" error={touched ? shareError : ''}
                   hint="Paste a Google Drive, Dropbox, or other HTTPS share link. Clients need access on that service."
                   errorId="creative-link-error">
@@ -466,9 +532,8 @@ export function ContentForm({
                     aria-invalid={touched && Boolean(shareError) || undefined}
                     aria-describedby={touched && shareError ? 'creative-link-error' : undefined} />
                 </Field>
-              </div>
-            ) : null}
-          </div>
+            )}
+          </div>}
         </div>
       </div>
 
@@ -479,7 +544,7 @@ export function ContentForm({
       ) : null}
 
       {/* ── Action bar (on the canvas) ───────────────── */}
-      <div className="flex items-center justify-end gap-2.5">
+      <div className="compose-actions flex flex-wrap items-center justify-end gap-2.5">
         <button
           type="button"
           onClick={onCancel}

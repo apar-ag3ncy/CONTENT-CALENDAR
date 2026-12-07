@@ -67,7 +67,7 @@ const aliases: Record<string, string> = {
 
 function festivalKey(name: string) {
   const key = nameKey(name)
-  return nameKey(aliases[key] ?? key)
+  return Object.prototype.hasOwnProperty.call(aliases, key) ? nameKey(aliases[key]) : key
 }
 
 export function festivalCalendar(year: number, specialDays: SpecialDay[], items: ContentItem[]): Festival[] {
@@ -107,6 +107,21 @@ export function festivalCalendar(year: number, specialDays: SpecialDay[], items:
     festival.creatives.push(item)
   }
   return [...festivals.values()].sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name))
+}
+
+export function festivalNamesForDates(dates: string[], specialDays: SpecialDay[]) {
+  const requested = new Set(dates)
+  const years = new Set(dates.map(date => Number(date.slice(0, 4))))
+  const byDate = new Map<string, string[]>()
+  for (const year of years) {
+    for (const { date, name } of festivalCalendar(year, specialDays, [])) {
+      if (!requested.has(date)) continue
+      const names = byDate.get(date)
+      if (names) names.push(name)
+      else byDate.set(date, [name])
+    }
+  }
+  return byDate
 }
 
 /** Save external share links as links. The storage provider controls access. */

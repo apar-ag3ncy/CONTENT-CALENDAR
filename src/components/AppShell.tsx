@@ -16,6 +16,10 @@ import { selectedDateFor } from './MonthIndex'
 import { isApiConfigured } from '../lib/api'
 import { toggleTheme, isDark } from '../lib/theme'
 import { useDialog } from '../hooks/useDialog'
+import { useSpecialDays } from '../hooks/useCalendarData'
+import { festivalNamesForDates } from '../lib/festivals'
+import { CALENDAR_SECTIONS, CALENDAR_SECTION_LABELS, calendarSectionPath } from '../lib/calendarSections'
+import { useCalendarSectioning } from '../lib/auth'
 import { logout, refreshClients, setActiveClient, useAuth, useIsTeam } from '../lib/auth'
 import { applyBrandTheme } from '../lib/brandTheme'
 
@@ -82,12 +86,15 @@ function IconInstagram({ className = 'h-5 w-5' }: { className?: string }) {
 /** Sidebar entry point to the Instagram-style Grid Review page. */
 function FestivalsLink({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
   const { pathname } = useLocation()
-  return (
-    <Link to="/festive" onClick={onNavigate} className="media-tracker-nav" aria-label="Festivals" title="Festivals"
-      aria-current={pathname.startsWith('/festive') ? 'page' : undefined}>
-      <UiIcon name="calendar"/>{!collapsed && <span>Festivals</span>}
+  const sectioning = useCalendarSectioning()
+  return (sectioning ? CALENDAR_SECTIONS : ['festive'] as const).map(section => {
+    const path = calendarSectionPath(section)
+    const label = sectioning ? CALENDAR_SECTION_LABELS[section] : 'Festivals'
+    return <Link key={section} to={path} onClick={onNavigate} className="media-tracker-nav" aria-label={label} title={label}
+      aria-current={pathname === path || pathname.startsWith(path + '/') ? 'page' : undefined}>
+      <UiIcon name="calendar"/>{!collapsed && <span>{label}</span>}
     </Link>
-  )
+  })
 }
 
 function GridReviewLink({
@@ -189,6 +196,10 @@ function CalendarNav({
     { length: activeWeek.end - activeWeek.start + 1 },
     (_, i) => new Date(year, month0, activeWeek.start + i),
   )
+  const { data: specialDays } = useSpecialDays(`${mk}-01`, `${mk}-${pad2(dim)}`)
+  const weekISO = weekDays.map(toISODate)
+  const festivalsByDate = festivalNamesForDates(weekISO, specialDays ?? [])
+  const todayISO = toISODate(now)
 
   if (collapsed) {
     return (
@@ -353,9 +364,12 @@ function CalendarNav({
         </div>
         <nav aria-label="Days" className="relative flex flex-col gap-2 px-0.5">
           {weekDays.map((date, i) => {
-            const iso = toISODate(date)
+            const iso = weekISO[i]
             const active = selectedISO === iso
             const today = isToday(date, now)
+            const weekday = WEEKDAY_SHORT[weekdayMonFirst(date)]
+            const name = festivalsByDate.get(iso)?.join(' · ')
+            const upcoming = Boolean(name) && iso > todayISO
             const s = dayPillStyle(weekDays.length > 1 ? i / (weekDays.length - 1) : 0)
             return (
               <Link
@@ -363,22 +377,22 @@ function CalendarNav({
                 to={`/month/${mk}?d=${iso}`}
                 onClick={onNavigate}
                 aria-current={active ? 'date' : undefined}
+                aria-label={upcoming ? `${weekday} ${date.getDate()}, Upcoming, ${name}` : undefined}
+                title={name}
                 style={{
-                  backgroundColor: s.backgroundColor,
+                  background: `linear-gradient(135deg,rgba(255,255,255,.62),rgba(255,255,255,.08)), ${s.backgroundColor}`,
                   color: s.color,
                   zIndex: active ? 60 : 1,
-                  boxShadow: active
-                    ? `inset 0 0 0 2px ${s.color}, 0 10px 22px -6px rgba(92, 20, 16, 0.55)`
-                    : '0 4px 10px -5px rgba(99, 29, 16, 0.4)',
                 }}
                 className={`cal-day relative flex items-center gap-2.5 rounded-2xl px-4 py-3 transition-transform ${
                   active ? 'font-extrabold' : ''
                 }`}
               >
                 <span className="w-9 flex-none text-[10px] font-bold uppercase tracking-wide">
-                  {WEEKDAY_SHORT[weekdayMonFirst(date)]}
+                  {weekday}
                 </span>
                 <span className="tabular-nums text-sm font-bold">{date.getDate()}</span>
+                {upcoming && <span className="calendar-upcoming">Upcoming</span>}
                 {today ? (
                   <span aria-hidden title="Today" className="ml-auto h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />
                 ) : null}
@@ -464,6 +478,8 @@ function IconChevron({ open }: { open: boolean }) {
 
 /** Team-only dropdown to switch which client workspace is being viewed. */
 function WorkspaceSwitcher() {
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
   const session = useAuth()
   const isTeam = useIsTeam()
   const [open, setOpen] = useState(false)
@@ -503,6 +519,8 @@ function WorkspaceSwitcher() {
                     onClick={() => {
                       setActiveClient(c.id)
                       setOpen(false)
+                      if (!isActive && c.calendar_sectioning) navigate(calendarSectionPath('festive'))
+                      else if (!isActive && active?.calendar_sectioning && pathname === '/compose') navigate('/grid')
                     }}
                     className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition ${
                       isActive

@@ -720,6 +720,9 @@ html.dark { --ui-surface:#241f1b; --ui-soft:#302923; --ui-text:#f5ede6; --ui-mut
 .calendar-index .cal-week-list a[aria-current] { background:var(--ui-soft); color:var(--ui-accent); }
 .calendar-index .cal-day { min-height:48px; justify-content:center; }
 .calendar-index .cal-day>span[title='Today'] { position:absolute; right:15px; }
+.calendar-upcoming { display:inline-flex; white-space:nowrap; align-items:center; border:1px solid color-mix(in srgb,currentColor 22%,transparent); border-radius:999px; padding:3px 7px; background:color-mix(in srgb,currentColor 8%,transparent); color:inherit; font-size:11px; font-weight:650; line-height:1.2; }
+.calendar-index .cal-day>.calendar-upcoming { position:absolute; inset-inline-end:8px; }
+.content-compose-form [hidden] { display:none!important; }
 .media-tracker-nav { display:flex; align-items:center; justify-content:center; gap:8px; text-align:center; margin:12px 0; padding:12px; min-height:46px; border:1px solid var(--ui-line); border-radius:12px; color:var(--ui-accent); background:var(--ui-soft); font-size:13px; font-weight:650; }
 .app-dialog { background:var(--ui-surface)!important; color:var(--ui-text); }
 .app-dialog h2 { color:var(--ui-text)!important; }

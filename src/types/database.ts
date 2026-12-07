@@ -5,6 +5,7 @@
 // -----------------------------------------------------------------------------
 
 export type ContentType = 'post' | 'reel' | 'story' | 'caption'
+export type CalendarSection = 'festive' | 'social' | 'exhibition'
 
 /** Posts can be a single image ("static") or a multi-image "carousel". */
 export type PostFormat = 'static' | 'carousel'
@@ -57,6 +58,7 @@ export interface ContentItem {
   grid_position: number | null // feed order for posts/reels in the Overview
   is_festive: boolean // tagged as festival content
   festival_name: string | null // which festival (when is_festive)
+  calendar_sections?: CalendarSection[] | null // primary first, optional second
   approval_state: ApprovalState // client review state
   approval_updated_at: string | null
   approval_updated_by: string | null
@@ -130,6 +132,7 @@ export interface Client extends BrandColors {
    *  stored value couldn't be decrypted (lost/changed secret_key) → reset it. */
   password: string | null
   status: AccountStatus
+  calendar_sectioning?: boolean
   created_at: string
   updated_at: string
 }
@@ -140,6 +143,7 @@ export interface ClientBrief extends BrandColors {
   name: string
   username: string
   status: AccountStatus
+  calendar_sectioning?: boolean
 }
 
 /** One note in a day's client↔team thread. */

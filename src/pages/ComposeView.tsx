@@ -2,13 +2,15 @@ import { useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ContentForm, type ContentFormValues } from '../components/ContentForm'
 import { Reveal } from '../components/Reveal'
-import type { ContentType } from '../types/database'
+import type { ContentItem, ContentType } from '../types/database'
 import { useDayItems } from '../hooks/useDayData'
 import { useCategories } from '../hooks/useReferenceData'
 import { useTeamMembers } from '../hooks/useAdminData'
 import { useCreateItem, useUpdateItem } from '../hooks/useMutations'
 import { isApiConfigured } from '../lib/api'
 import { humanError } from '../lib/errors'
+import { useCalendarSectioning } from '../lib/auth'
+import { calendarSectionPath, isCalendarSection, sectionsForEntry } from '../lib/calendarSections'
 import {
   WEEKDAY_LONG,
   formatLongDate,
@@ -27,6 +29,7 @@ import {
 export default function ComposeView() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
+  const sectionsEnabled = useCalendarSectioning()
 
   const dateParam = params.get('date')
   const dateISO = isValidISODate(dateParam ?? undefined)
@@ -34,14 +37,20 @@ export default function ComposeView() {
     : toISODate(new Date())
   const editId = params.get('edit')
   const isEdit = Boolean(editId)
-  const presetType = (params.get('type') as ContentType) || 'post'
+  const requestedType = params.get('type')
+  const presetType: ContentType = ['post', 'reel', 'story', 'caption'].includes(requestedType ?? '') ? requestedType as ContentType : 'post'
 
   const d = parseISODate(dateISO)
   const dayOfWeek = WEEKDAY_LONG[weekdayMonFirst(d)]
   const festivePeriod = params.get('festivePeriod')
-  const backTo = festivePeriod && /^\d{4}(?:-(?:0[1-9]|1[0-2]))?$/.test(festivePeriod)
-    ? '/festive/' + festivePeriod
+  const period = festivePeriod && /^\d{4}(?:-(?:0[1-9]|1[0-2]))?$/.test(festivePeriod) ? festivePeriod : undefined
+  const sectionParam = params.get('calendarSection')
+  const section = sectionsEnabled && isCalendarSection(sectionParam) ? sectionParam : undefined
+  const backTo = section ? calendarSectionPath(section, period)
+    : period ? '/festive/' + period
     : `/month/${monthKey(d)}?d=${dateISO}`
+  const fromFestivals = backTo.startsWith('/festive/')
+  const backLabel = section ? 'Back to calendar' : fromFestivals ? 'Back to Festivals' : 'Back to the day'
   const presetFestival = params.get('festival')?.trim().slice(0, 100)
 
   const dayItemsQ = useDayItems(dateISO)
@@ -72,19 +81,27 @@ export default function ComposeView() {
   // doesn't stay true for an empty-but-successful response.
   const loadingEdit = isEdit && !editing && dayItemsQ.isResolving
 
-  function handleSubmit(values: ContentFormValues) {
+  function returnToSavedEntry(item: ContentItem) {
+    if (!section) { navigate(backTo); return }
+    const assigned = sectionsForEntry(item)
+    const destination = assigned.includes(section) ? section : assigned[0]
+    navigate(calendarSectionPath(destination, period?.length === 4 ? item.date.slice(0, 4) : item.date.slice(0, 7)))
+  }
+
+  function handleSubmit(values: ContentFormValues, patch?: Partial<ContentFormValues>) {
     setError(null)
     if (editing) {
+      if (patch && Object.keys(patch).length === 0) { navigate(backTo); return }
       updateItem.mutate(
-        { id: editing.id, patch: values },
+        { id: editing.id, patch: patch ?? values },
         {
-          onSuccess: () => navigate(backTo),
+          onSuccess: returnToSavedEntry,
           onError: (e) => setError(humanError(e)),
         },
       )
     } else {
       createItem.mutate(values, {
-        onSuccess: () => navigate(backTo),
+        onSuccess: returnToSavedEntry,
         onError: (e) => setError(humanError(e)),
       })
     }
@@ -103,7 +120,7 @@ export default function ComposeView() {
           to={backTo}
           className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-sm font-semibold text-white ring-1 ring-white/15 backdrop-blur transition hover:bg-white/25"
         >
-          <span aria-hidden>←</span> {backTo.startsWith('/festive/') ? 'Back to Festivals' : 'Back to the day'}
+          <span aria-hidden>←</span> {backLabel}
         </Link>
         <span className="rounded-full bg-white/12 px-3.5 py-1.5 text-xs font-semibold text-white/90 ring-1 ring-white/20 backdrop-blur">
           {formatLongDate(d)}
@@ -115,14 +132,15 @@ export default function ComposeView() {
           {isEdit ? 'Edit content' : 'New content'}
         </p>
         <h1 className="mt-1.5 text-3xl font-extrabold leading-tight tracking-tight text-cream sm:text-[2.6rem]">
-          {isEdit ? 'Edit this content' : 'Create something'}
+          {section ? (isEdit ? 'Edit calendar entry' : 'Add calendar entry') : fromFestivals
+            ? (isEdit ? 'Edit festive creative' : 'Add festive creative') : (isEdit ? 'Edit this content' : 'Create something')}
         </h1>
       </div>
 
       {!isApiConfigured ? (
         <div className="mt-4 rounded-2xl border border-white/25 bg-black/15 px-4 py-2.5 text-sm text-white/90 backdrop-blur">
           ⚠️ The backend isn&rsquo;t connected yet — you can fill this in, but it
-          won&rsquo;t save until <code className="font-mono">VITE_API_URL</code> is set (see server/).
+          won&rsquo;t save until the PHP API is connected. See the local setup in README.md.
         </div>
       ) : null}
 
@@ -134,16 +152,19 @@ export default function ComposeView() {
             <div className="pin-card py-10 text-center">
               <p className="text-sm text-slate-500">That item couldn&rsquo;t be found.</p>
               <Link to={backTo} className="mt-3 inline-block text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">
-                ← Back to the day
+                ← {backLabel}
               </Link>
             </div>
           ) : (
             <ContentForm
+              key={`${dateISO}:${editId ?? presetType}`}
               dateISO={dateISO}
               dayOfWeek={dayOfWeek}
               existing={editing}
               presetType={isEdit ? undefined : presetType}
               presetFestival={isEdit ? undefined : presetFestival}
+              sectionsEnabled={sectionsEnabled}
+              presetSection={section}
               categories={categoriesQ.data ?? []}
               teamMembers={teamQ.data ?? []}
               saving={saving}

@@ -18,9 +18,10 @@ export function useContentItems(startISO: string, endISO: string) {
   })
 }
 
-export function useSpecialDays(startISO: string, endISO: string) {
+export function useSpecialDays(startISO: string, endISO: string, enabled = true) {
   return useQuery({
     queryKey: ['special_days', startISO, endISO],
+    enabled,
     queryFn: async (): Promise<SpecialDay[]> => {
       if (DEMO_MODE) return []
       return api.specialDays(startISO, endISO)

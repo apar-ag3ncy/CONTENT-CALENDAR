@@ -5,7 +5,8 @@ import { FinalizeBar } from '../components/FinalizeBar'
 import { StatusChip, TypeChip } from '../components/ContentBadges'
 import { useCanEdit } from '../lib/auth'
 import { useCalendarRange } from '../hooks/useCalendarData'
-import { groupByDate, isDateLocked, specialDayMap } from '../lib/calendar'
+import { groupByDate, isDateLocked } from '../lib/calendar'
+import { festivalNamesForDates } from '../lib/festivals'
 import {
   WEEKDAY_LONG,
   addDays,
@@ -18,20 +19,22 @@ import {
   toISODate,
   weekdayMonFirst,
 } from '../lib/dates'
-import type { ContentItem, SpecialDay } from '../types/database'
+import type { ContentItem } from '../types/database'
 
 function WeekDayColumn({
   date,
   today,
   items,
-  special,
+  festivals,
+  upcoming,
   locked,
   canEdit,
 }: {
   date: Date
   today: boolean
   items: ContentItem[]
-  special: SpecialDay | undefined
+  festivals: string[] | undefined
+  upcoming: boolean
   locked: boolean
   /** Review-only clients get no "+ Add" — it lands them on a page with no
    *  add controls, and the backend refuses the write anyway. */
@@ -39,6 +42,7 @@ function WeekDayColumn({
 }) {
   const iso = toISODate(date)
   const dow = weekdayMonFirst(date)
+  const festivalLabel = festivals?.join(' · ')
   return (
     <div
       className={`flex flex-col rounded-2xl border bg-white ${
@@ -48,7 +52,7 @@ function WeekDayColumn({
       <Link
         to={`/day/${iso}`}
         className={`flex items-center justify-between gap-2 rounded-t-2xl px-3 py-2 ${
-          special ? 'bg-brand-100' : 'bg-slate-50'
+          festivalLabel ? 'bg-brand-100' : 'bg-slate-50'
         }`}
       >
         <div>
@@ -65,11 +69,11 @@ function WeekDayColumn({
         {locked ? <LockPill /> : null}
       </Link>
 
-      {special ? (
-        <div className="border-b border-brand-100 bg-brand-50 px-3 py-1 text-[11px] font-semibold text-brand-900 dark:border-brand-500/20 dark:text-brand-200">
-          {special.label}
+      {festivalLabel && (
+        <div className="min-w-0 break-words border-b border-brand-100 px-3 py-1.5 text-xs font-semibold text-brand-900 dark:border-brand-500/20 dark:text-brand-200" title={festivalLabel}>
+          {upcoming ? <span className="calendar-upcoming">Upcoming<span className="sr-only">, {festivalLabel}</span></span> : festivalLabel}
         </div>
-      ) : null}
+      )}
 
       <div className="flex flex-1 flex-col gap-2 p-2">
         {items.length === 0 ? (
@@ -123,7 +127,9 @@ export default function WeekView() {
     endISO,
   )
   const byDate = groupByDate(items)
-  const specials = specialDayMap(specialDays)
+  const weekISO = days.map(toISODate)
+  const festivals = festivalNamesForDates(weekISO, specialDays)
+  const todayISO = toISODate(now)
   const refDate = now >= days[0] && now <= addDays(days[6], 1) ? now : monday
 
   if (!valid) {
@@ -153,15 +159,16 @@ export default function WeekView() {
       />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-7">
-        {days.map((date) => {
-          const iso = toISODate(date)
+        {days.map((date, index) => {
+          const iso = weekISO[index]
           return (
             <WeekDayColumn
               key={iso}
               date={date}
               today={isToday(date, now)}
               items={byDate.get(iso) ?? []}
-              special={specials.get(iso)}
+              festivals={festivals.get(iso)}
+              upcoming={iso > todayISO}
               locked={isDateLocked(iso, locks)}
               canEdit={canEdit}
             />

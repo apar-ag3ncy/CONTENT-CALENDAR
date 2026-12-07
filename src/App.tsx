@@ -66,7 +66,8 @@ export default function App() {
         <Route path="/grid" element={<GridView />} />
         <Route path="/festive" element={<FestiveView />} />
         <Route path="/festive/:month" element={<FestiveView />} />
-
+        <Route path="/calendar/social/:month?" element={<FestiveView key="social" section="social" />} />
+        <Route path="/calendar/exhibition/:month?" element={<FestiveView key="exhibition" section="exhibition" />} />
         {/* Team-only: authoring + workspace administration. */}
         <Route element={<TeamRoute />}>
           <Route path="/media-tracker" element={<Navigate to="/media-tracker/jobs" replace />} />

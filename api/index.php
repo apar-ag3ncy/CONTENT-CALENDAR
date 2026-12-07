@@ -153,6 +153,7 @@ function hydrate_client(array $r, bool $withPassword = false): array
         'brand_color' => $r['brand_color'] ?? null,
         'text_color'  => $r['text_color'] ?? null,
         'bg_color'    => $r['bg_color'] ?? null,
+        'calendar_sectioning' => (bool) ($r['calendar_sectioning'] ?? false),
         'created_at'  => $r['created_at'] ?? null,
         'updated_at'  => $r['updated_at'] ?? null,
     ];
@@ -261,11 +262,14 @@ SQL);
     // Festive tagging: mark an item as festival content + the festival's name.
     ensure_column($db, 'content_items', 'is_festive', 'is_festive INTEGER NOT NULL DEFAULT 0');
     ensure_column($db, 'content_items', 'festival_name', 'festival_name TEXT');
+    // A single ordered list keeps a primary and optional second section atomic.
+    ensure_column($db, 'content_items', 'calendar_sections', 'calendar_sections TEXT');
 
     // Per-client brand theme (drives the whole app's colours for that workspace).
     ensure_column($db, 'clients', 'brand_color', 'brand_color TEXT');
     ensure_column($db, 'clients', 'text_color', 'text_color TEXT');
     ensure_column($db, 'clients', 'bg_color', 'bg_color TEXT');
+    ensure_column($db, 'clients', 'calendar_sectioning', 'calendar_sectioning INTEGER NOT NULL DEFAULT 0');
 
     // Per-day client notes / suggestions thread (client posts; team replies + acks).
     $db->exec(
@@ -639,8 +643,10 @@ if ($r0 === 'auth') {
     if ($method === 'GET' && $n === 2 && $seg[1] === 'me') {
         if ($ctx['kind'] === 'team') {
             $clients = $db->query(
-                "SELECT id, name, username, status, brand_color, text_color, bg_color FROM clients ORDER BY name ASC"
+                "SELECT id, name, username, status, brand_color, text_color, bg_color, calendar_sectioning FROM clients ORDER BY name ASC"
             )->fetchAll();
+            foreach ($clients as &$client) $client['calendar_sectioning'] = (bool) $client['calendar_sectioning'];
+            unset($client);
             send_json([
                 'kind'             => 'team',
                 'name'             => $ctx['name'],
@@ -650,9 +656,10 @@ if ($r0 === 'auth') {
             ]);
         }
         // Client: just their own workspace.
-        $cl = $db->prepare("SELECT id, name, username, status, brand_color, text_color, bg_color FROM clients WHERE id = ?");
+        $cl = $db->prepare("SELECT id, name, username, status, brand_color, text_color, bg_color, calendar_sectioning FROM clients WHERE id = ?");
         $cl->execute([$ctx['client_id']]);
         $self = $cl->fetch();
+        if ($self) $self['calendar_sectioning'] = (bool) $self['calendar_sectioning'];
         send_json([
             'kind'             => 'client',
             'name'             => $ctx['name'],
@@ -690,11 +697,12 @@ if ($r0 === 'clients') {
         $id = new_id();
         $now = now_iso();
         $db->prepare(
-            "INSERT INTO clients (id, name, username, password_enc, status, brand_color, text_color, bg_color, created_at, updated_at)
-             VALUES (?,?,?,?, 'active', ?, ?, ?, ?, ?)"
+            "INSERT INTO clients (id, name, username, password_enc, status, brand_color, text_color, bg_color, calendar_sectioning, created_at, updated_at)
+             VALUES (?,?,?,?, 'active', ?, ?, ?, ?, ?, ?)"
         )->execute([
             $id, $name, $username, enc_secret($password),
             clean_hex($b['brand_color'] ?? null), clean_hex($b['text_color'] ?? null), clean_hex($b['bg_color'] ?? null),
+            ($b['calendar_sectioning'] ?? false) === true ? 1 : 0,
             $now, $now,
         ]);
         $st = $db->prepare("SELECT * FROM clients WHERE id = ?");
@@ -749,6 +757,10 @@ if ($r0 === 'clients') {
                     $sets[] = "$col = ?";
                     $vals[] = clean_hex($b[$col]); // null clears it
                 }
+            }
+            if (array_key_exists('calendar_sectioning', $b)) {
+                $sets[] = 'calendar_sectioning = ?';
+                $vals[] = $b['calendar_sectioning'] === true ? 1 : 0;
             }
             if (!$sets) {
                 fail('Nothing to update');
@@ -905,10 +917,12 @@ $ctx = require_auth();
 const CONTENT_COLUMNS = [
     'date', 'day_of_week', 'type', 'post_format', 'media_type', 'media',
     'title', 'caption', 'drive_link', 'category_id', 'status', 'assigned_to',
-    'notes', 'grid_position', 'is_festive', 'festival_name',
+    'notes', 'grid_position', 'is_festive', 'festival_name', 'calendar_sections',
 ];
 function hydrate_content(array $r): array
 {
+    $sections = isset($r['calendar_sections']) ? json_decode($r['calendar_sections'], true) : null;
+    if (!is_array($sections)) $sections = null;
     return [
         'id'            => $r['id'],
         'date'          => $r['date'],
@@ -925,8 +939,9 @@ function hydrate_content(array $r): array
         'assigned_to'   => $r['assigned_to'],
         'notes'         => $r['notes'],
         'grid_position' => $r['grid_position'] === null ? null : (int) $r['grid_position'],
-        'is_festive'    => ((int) ($r['is_festive'] ?? 0)) === 1,
+        'is_festive'    => $sections ? in_array('festive', $sections, true) : ((int) ($r['is_festive'] ?? 0)) === 1,
         'festival_name' => $r['festival_name'] ?? null,
+        'calendar_sections' => $sections,
         'approval_state'      => $r['approval_state'] ?? 'pending',
         'approval_updated_at' => $r['approval_updated_at'] ?? null,
         'approval_updated_by' => $r['approval_updated_by'] ?? null,
@@ -939,6 +954,9 @@ function encode_content_field(string $key, $value)
     if ($key === 'media') {
         return json_encode(is_array($value) ? $value : [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     }
+    if ($key === 'calendar_sections') {
+        return $value === null ? null : json_encode($value);
+    }
     if ($key === 'grid_position') {
         return ($value === null || $value === '') ? null : (int) $value;
     }
@@ -949,6 +967,34 @@ function encode_content_field(string $key, $value)
         return ($value === null || trim((string) $value) === '') ? null : trim((string) $value);
     }
     return $value;
+}
+
+function validate_calendar_entry(PDO $db, string $clientId, array $entry): array
+{
+    if (array_key_exists('date', $entry)) {
+        $date = $entry['date'];
+        if (!is_string($date) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $date, $parts)
+            || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+            fail('Choose a valid calendar date');
+        }
+        $entry['day_of_week'] = (new DateTimeImmutable($date))->format('l');
+    }
+    if (!array_key_exists('calendar_sections', $entry)) return $entry;
+
+    $client = $db->prepare('SELECT calendar_sectioning FROM clients WHERE id = ?');
+    $client->execute([$clientId]);
+    if (!(bool) $client->fetchColumn()) fail('Calendar sections are unavailable for this workspace', 400);
+
+    $sections = $entry['calendar_sections'];
+    if (!is_array($sections) || array_values($sections) !== $sections || count($sections) < 1 || count($sections) > 2) {
+        fail('Choose a primary section and at most one secondary section');
+    }
+    foreach ($sections as $section) {
+        if (!in_array($section, ['festive', 'social', 'exhibition'], true)) fail('Invalid calendar section');
+    }
+    if (($sections[1] ?? null) === $sections[0]) fail('Choose two different sections');
+    $entry['is_festive'] = in_array('festive', $sections, true);
+    return $entry;
 }
 function content_by_id(string $id, string $clientId): ?array
 {
@@ -1202,9 +1248,9 @@ function delete_media_files(array $paths): void
             $q->execute(['%'.basename($p).'%']);
             if ($q->fetchColumn()) continue;
             $file = $MEDIA_DIR . '/' . basename($p);
-            if (is_file($file)) {
-                @unlink($file);
-            }
+            if (is_file($file) && !@unlink($file)) continue;
+            $thumbnail = $MEDIA_DIR . '/' . pathinfo($p, PATHINFO_FILENAME) . '.thumb.jpg';
+            if (is_file($thumbnail)) @unlink($thumbnail);
         }
     }
 }
@@ -1323,6 +1369,7 @@ if ($r0 === 'content') {
         if (empty($b['date']) || empty($b['type'])) {
             fail('date and type are required');
         }
+        $b = validate_calendar_entry($db, $clientId, $b);
         reject_if_locked($db, $clientId, (string) $b['date'], 'That date');
         $id = new_id();
         $now = now_iso();
@@ -1350,7 +1397,7 @@ if ($r0 === 'content') {
         $id = $seg[1];
         if ($method === 'PATCH') {
             require_team($ctx);
-            $b = body_json();
+            $b = validate_calendar_entry($db, $clientId, body_json());
 
             // A client approves SPECIFIC content. If the team then changes what
             // was reviewed, the old approval no longer applies — leaving it as
@@ -1836,15 +1883,31 @@ if ($r0 === 'media') {
                 415
             );
         }
+        $thumbnail = $_FILES['thumbnail'] ?? null;
+        if ($thumbnail !== null) {
+            if ($invoiceUpload || $thumbnail['error'] !== UPLOAD_ERR_OK || $thumbnail['size'] > 1024 * 1024) {
+                fail('The thumbnail must be a JPEG smaller than 1 MB.', 400);
+            }
+            $image = @getimagesize($thumbnail['tmp_name']);
+            if (!$image || $image[2] !== IMAGETYPE_JPEG || max($image[0], $image[1]) > 1920) {
+                fail('The thumbnail must be a JPEG with a longest edge of 1920 pixels or less.', 415);
+            }
+        }
         $filename = bin2hex(random_bytes(8)) . '.' . $ext;
         if (!move_uploaded_file($f['tmp_name'], $MEDIA_DIR . '/' . $filename)) {
             fail('Could not save the uploaded file', 500);
         }
-        // Web-sized copy for grid tiles. Optional by design: a host without gd
-        // just gets null and the grid falls back to the original.
-        $thumbName = make_thumbnail($MEDIA_DIR, $filename);
+        if ($thumbnail !== null) {
+            $thumbName = pathinfo($filename, PATHINFO_FILENAME) . '.thumb.jpg';
+            if (!move_uploaded_file($thumbnail['tmp_name'], $MEDIA_DIR . '/' . $thumbName)) {
+                @unlink($MEDIA_DIR . '/' . $filename);
+                fail('Could not save the thumbnail.', 500);
+            }
+        } else {
+            $thumbName = make_thumbnail($MEDIA_DIR, $filename);
+        }
 
-        // Opportunistic housekeeping — self-rate-limited to once every 6h.
+        // Opportunistic housekeeping, rate-limited to once every 6h.
         sweep_orphan_media($db, $MEDIA_DIR);
 
         $payload = [

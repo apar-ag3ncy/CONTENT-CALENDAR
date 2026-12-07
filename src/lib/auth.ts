@@ -156,3 +156,8 @@ export function useActiveWorkspaceName(): string | null {
   if (!session) return null
   return session.clients.find((c) => c.id === session.activeClientId)?.name ?? null
 }
+
+export function useCalendarSectioning(): boolean {
+  const session = useAuth()
+  return session?.clients.find(client => client.id === session.activeClientId)?.calendar_sectioning === true
+}

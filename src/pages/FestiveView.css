@@ -1,6 +1,7 @@
 .festive-library {
   display: grid;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(12px, 2vw, 20px);
   color: var(--lg-ink, #242127);
 }
 .festive-header, .festive-occasion-head, .festive-year, .festive-error {
@@ -10,17 +11,53 @@
   flex-wrap: wrap;
   gap: 12px;
 }
-.festive-header h1 { font-size: clamp(28px, 4vw, 40px); font-weight: 650; letter-spacing: -.04em; }
+.festive-header { padding: 0 2px 2px; }
+.festive-header > div, .festive-occasion-head > div { flex: 1 1 9ch; min-width: 0; overflow-wrap: anywhere; }
+.festive-header h1 { font-size: clamp(28px, 4vw, 40px); font-weight: 650; line-height: 1.15; letter-spacing: -.04em; }
+.festive-header p { margin-top: 4px; }
+.festive-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.calendar-sections-nav { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--lg-hairline, #8884); padding-bottom: 12px; }
+.calendar-sections-nav a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  padding: 6px clamp(8px, 2vw, 16px);
+  text-align: center;
+  font-size: 14px;
+  font-weight: 650;
+}
+.calendar-sections-nav a:hover { background: var(--lg-inner, #ffffff60); }
+.calendar-sections-nav a[aria-current='page'] { background: var(--lg-action, #a64320); color: var(--lg-action-ink, #fff); }
 .festive-muted { color: var(--lg-muted, #625e67); font-size: 14px; line-height: 1.5; }
 .dark .festive-library, .dark .festive-details, .dark .festive-add-form { color: var(--lg-ink, #f4f0ee); }
 .dark :is(.festive-library, .festive-details) .festive-muted { color: var(--lg-muted, #c2bdc2); }
+.festive-filters { display: grid; gap: 12px; }
+.festive-mode {
+  display: inline-flex;
+  justify-self: start;
+  max-width: 100%;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--lg-control-line, #aba6ad);
+  border-radius: 999px;
+  background: var(--lg-field, #ffffff70);
+}
+.festive-mode button { min-width: 0; min-height: 44px; padding: 6px clamp(8px, 3vw, 14px); border-radius: inherit; font-size: 13px; font-weight: 650; }
+.festive-mode button[aria-pressed=true] { background: var(--lg-ink, #242127); color: var(--lg-field, #fff); }
+.dark .festive-mode button[aria-pressed=true] { color: #242127; }
 .festive-controls {
-  display: grid;
-  grid-template-columns: auto minmax(0, .65fr) minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
-.festive-year { flex-wrap: nowrap; justify-content: flex-start; width: fit-content; }
+.festive-year { flex: none; flex-wrap: nowrap; justify-content: flex-start; gap: 6px; }
+.festive-year strong { min-width: 4ch; text-align: center; font-variant-numeric: tabular-nums; }
+.festive-year .festive-action { padding-inline: 0; }
+.festive-controls .festive-control { flex: 1 1 104px; }
+.festive-controls .festive-search { flex: 3 1 224px; }
 .festive-control, .festive-month, .festive-occasion { min-width: 0; }
 :is(.festive-control, .festive-add-form) :is(input, select) {
   display: block;
@@ -58,31 +95,56 @@
 .festive-occasion-head h3 { font-size: 16px; font-weight: 650; overflow-wrap: anywhere; }
 .festive-occasion-head time { color: var(--lg-muted, #6d6169); font-size: 12px; }
 .dark .festive-occasion-head time { color: var(--lg-muted, #ccc4cc); }
-.festive-occasion > .festive-muted { margin-top: 4px; }
-.festive-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(148px, 100%), 1fr)); gap: 12px; margin-top: 10px; }
-.festive-creative { min-width: 0; text-align: left; border: 1px solid var(--lg-rim, #a39da655); border-radius: 16px; padding: 7px; background: var(--lg-inner, #fff7); }
+.festive-occasion-head time.calendar-group-date { color: inherit; font-size: inherit; }
+.festive-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 12px; margin-top: 10px; }
+.festive-creative { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--lg-rim, #a39da655); border-radius: 16px; padding: 8px; background: var(--lg-inner, #fff7); }
 .dark .festive-creative { background: var(--lg-inner, #28262a); }
-.festive-creative:hover { border-color: var(--lg-control-line, #8b788d); }
+.festive-creative:focus-within, .festive-creative:hover { border-color: var(--lg-control-line, #8b788d); }
+.festive-preview { display: block; width: 100%; min-width: 0; text-align: left; border-radius: 11px; margin-bottom: auto; }
 .festive-cover { display: grid; place-items: center; position: relative; aspect-ratio: 4/3; overflow: hidden; border-radius: 11px; background: linear-gradient(135deg, #ecc9ac40, #9a739737); }
-.festive-cover img { width: 100%; height: 100%; object-fit: cover; }
-.festive-kind { position: absolute; inset: auto 6px 6px auto; border-radius: 999px; padding: 3px 7px; background: #25212a; color: #fff; font-size: 11px; }
-.festive-title, .festive-meta { display: block; padding: 0 3px; overflow-wrap: anywhere; }
-.festive-title { margin-top: 6px; font-size: 14px; font-weight: 650; }
-.festive-meta { font-size: 12px; opacity: .78; }
-.festive-details, .festive-add-form { display: grid; justify-items: start; gap: 12px; }
+.festive-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.festive-kind { position: absolute; right: 6px; bottom: 6px; border-radius: 6px; padding: 2px 6px; background: #19191f; color: #fff; font-size: 11px; font-weight: 650; }
+.festive-artwork-grid .festive-cover { aspect-ratio: 4/5; background: var(--lg-field, #211d22); }
+.festive-title { display: block; padding: 6px 3px; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.festive-shared-label { display: block; margin-top: 4px; color: var(--lg-muted, #625e67); font-size: 12px; font-weight: 500; }
+.festive-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.festive-creative .festive-card-actions { padding: 4px 3px 2px; }
+.festive-empty .festive-card-actions { margin-top: 12px; }
+.festive-details, .festive-add-form { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 12px; }
+.festive-dialog .dialog-header :is(h2, p) { overflow-wrap: anywhere; }
+.festive-dialog .dialog-header p { color: var(--lg-muted, #625e67); }
+.dialog-viewport .festive-dialog .dialog-footer { border-top: 1px solid var(--lg-hairline, #8884); padding: 0 0 env(safe-area-inset-bottom); }
+.festive-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 8px clamp(12px, 4vw, 20px); }
+.festive-file-picker, .festive-add-form label { width: 100%; font-size: 14px; font-weight: 600; }
+.festive-file-picker select, .festive-add-form input { margin-top: 5px; }
 .festive-full-preview { width: 100%; background: #18171a; border-radius: 14px; overflow: hidden; }
 .festive-full-preview :is(img, video) { display: block; width: 100%; max-height: min(45dvh, 420px); object-fit: contain; }
-.festive-caption { white-space: pre-wrap; overflow-wrap: anywhere; }
-.festive-files, .festive-add-form label { width: 100%; }
-.festive-files li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block: 6px; border-bottom: 1px solid #8884; }
-.festive-files li > :first-child { min-width: 0; overflow-wrap: anywhere; text-align: left; font-size: 13px; }
-.festive-files li button { min-height: 44px; }
-.festive-files li button[aria-pressed=true] { font-weight: 650; text-decoration: underline; }
-.festive-add-form input { margin-top: 4px; }
-@media (max-width: 600px) {
-  .festive-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .festive-control:last-child { grid-column: 1 / -1; }
-  .festive-library .card { padding: 14px; }
-  .festive-year { gap: 4px; }
-  .festive-year .festive-action { padding-inline: 7px; }
+.festive-caption { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+:is(.festive-library, .festive-dialog) :is(button, input, select, a):focus-visible {
+  outline: 2px solid var(--lg-ink, currentColor);
+  outline-offset: 2px;
 }
+@media (max-width: 600px) {
+  .festive-library .card { padding: 14px; }
+  .festive-controls .festive-search { flex-basis: 100%; }
+  .festive-creative .festive-preview { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 8px; }
+  .festive-creative .festive-preview-text { display: block; min-height: 44px; }
+  .festive-preview .festive-cover { aspect-ratio: 1; }
+  .festive-artwork-grid .festive-cover { aspect-ratio: 4/5; }
+  .festive-creative .festive-card-actions { padding-top: 8px; }
+  .festive-dialog .dialog-body, .festive-dialog .dialog-header { padding-inline: 14px; }
+  .festive-dialog-actions > * { flex: 1 1 auto; }
+}
+@media (max-height: 450px) {
+  .festive-dialog .dialog-header { padding-block: 4px; }
+  .festive-dialog .dialog-body { padding-block: 8px; }
+  .festive-full-preview :is(img, video) { max-height: 35dvh; }
+}
+
+.dialog-viewport:has(.festive-dialog) {
+  top: var(--dialog-viewport-top, 0px);
+  bottom: auto;
+  height: var(--dialog-viewport-height, 100dvh);
+}
+.dialog-viewport .festive-dialog { max-height: min(92dvh, calc(var(--dialog-viewport-height, 100dvh) - 16px)); }
+.festive-dialog .dialog-body { overscroll-behavior-y: contain; scroll-padding-block: 20px; }

@@ -39,7 +39,7 @@ export function useUpdateClient() {
       patch,
     }: {
       id: string
-      patch: { name?: string; username?: string; password?: string; status?: AccountStatus } & ClientColors
+      patch: { name?: string; username?: string; password?: string; status?: AccountStatus; calendar_sectioning?: boolean } & ClientColors
     }) => api.updateClient(id, patch),
     onSuccess: async () => {
       qc.invalidateQueries({ queryKey: ['clients'] })

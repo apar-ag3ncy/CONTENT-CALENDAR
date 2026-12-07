@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { login, RoleMismatchError, useAuth } from '../lib/auth'
+import { login, RoleMismatchError, useAuth, useCalendarSectioning } from '../lib/auth'
+import { calendarSectionPath } from '../lib/calendarSections'
 import { isApiConfigured } from '../lib/api'
 import { humanError } from '../lib/errors'
 
@@ -13,6 +14,7 @@ import { humanError } from '../lib/errors'
 export default function LoginView({ variant }: { variant: 'client' | 'admin' }) {
   const navigate = useNavigate()
   const session = useAuth()
+  const sectioned = useCalendarSectioning()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -23,8 +25,8 @@ export default function LoginView({ variant }: { variant: 'client' | 'admin' }) 
 
   // Already signed in (or running in backend-less demo mode) → into the app.
   useEffect(() => {
-    if (session || !isApiConfigured) navigate('/grid', { replace: true })
-  }, [session, navigate])
+    if (session || !isApiConfigured) navigate(sectioned ? calendarSectionPath('festive') : '/grid', { replace: true })
+  }, [session, sectioned, navigate])
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -33,7 +35,6 @@ export default function LoginView({ variant }: { variant: 'client' | 'admin' }) 
     setError(null)
     try {
       await login(username.trim(), password, expectedKind)
-      navigate('/grid', { replace: true })
     } catch (err) {
       if (err instanceof RoleMismatchError) {
         setError(

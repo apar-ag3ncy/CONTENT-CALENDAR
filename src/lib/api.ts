@@ -117,6 +117,7 @@ export const api = {
       brand_color?: string | null
       text_color?: string | null
       bg_color?: string | null
+      calendar_sectioning?: boolean
     },
   ) => req<Client>(`/api/clients/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
   deleteClient: (id: string) => req<void>(`/api/clients/${id}`, { method: 'DELETE' }),
